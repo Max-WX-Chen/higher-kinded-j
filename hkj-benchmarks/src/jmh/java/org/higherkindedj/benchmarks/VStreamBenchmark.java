@@ -8,6 +8,7 @@ import java.util.concurrent.Flow;
 import java.util.concurrent.TimeUnit;
 import org.higherkindedj.hkt.Unit;
 import org.higherkindedj.hkt.nonemptylist.NonEmptyList;
+import org.higherkindedj.hkt.vstream.MergeStudy;
 import org.higherkindedj.hkt.vstream.VStream;
 import org.higherkindedj.hkt.vstream.VStreamPar;
 import org.higherkindedj.hkt.vstream.VStreamReactive;
@@ -423,6 +424,24 @@ public class VStreamBenchmark {
   @Benchmark
   public List<Integer> mergeTwoExecution() {
     return VStreamPar.merge(prebuiltStream, prebuiltStream).toList().run();
+  }
+
+  /** Parameters for the bounded merge comparison in #2100. */
+  @State(Scope.Thread)
+  public static class MergeStudyOptions {
+    @Param public MergeStudy.Strategy strategy;
+
+    @Param({"1", "2", "16"})
+    public int limit;
+  }
+
+  /** Matches mergeTwoExecution, with a bounded merge prototype. */
+  @Benchmark
+  public List<Integer> mergeTwoStudyExecution(MergeStudyOptions options) {
+    return MergeStudy.merge(
+            List.of(prebuiltStream, prebuiltStream), options.strategy, options.limit)
+        .toList()
+        .run();
   }
 
   // ========== Reactive Streams ==========

@@ -1,0 +1,9 @@
+gradle.projectsEvaluated {
+    def core = gradle.rootProject.project(':hkj-core')
+    core.tasks.register('mergeStudyProbes', JavaExec) {
+        dependsOn(core.tasks.named('testClasses'))
+        classpath = core.sourceSets.test.runtimeClasspath
+        mainClass.set('org.higherkindedj.hkt.vstream.MergeStudyProbes')
+        jvmArgs('-Xms512m', '-Xmx512m')
+    }
+}
