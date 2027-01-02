@@ -1,0 +1,199 @@
+mode,engine,row,count,outcome
+main,virtual,1,50,release A
+main,virtual,2,50,release A
+main,virtual,3,50,release A
+main,virtual,4,50,value [1]
+main,virtual,5,50,value [1]
+main,virtual,6,50,value [1]
+main,virtual,7,50,value [1]
+main,virtual,8,50,value [1]
+main,virtual,9,50,primary + [release A]
+main,virtual,10,50,primary + [release A]
+main,virtual,11,50,primary
+main,virtual,12,50,primary
+main,virtual,13,50,primary
+main,virtual,14,50,primary
+main,virtual,15,50,timeout + [rollback A]
+main,virtual,16,50,timeout + [release A]
+main,virtual,17,50,timeout + [release A]
+main,virtual,18,50,timeout
+main,virtual,19,50,timeout
+main,virtual,20,50,timeout
+main,virtual,21,50,timeout
+main,virtual,22,50,timeout
+main,virtual,23,50,timeout
+main,virtual,24,50,timeout
+main,structured,1,50,release A
+main,structured,2,50,release A
+main,structured,3,50,release A
+main,structured,4,50,value [1]
+main,structured,5,50,value [1]
+main,structured,6,50,value [1]
+main,structured,7,50,value [1]
+main,structured,8,50,value [1]
+main,structured,9,50,primary + [release A]
+main,structured,10,50,primary + [release A]
+main,structured,11,50,primary
+main,structured,12,50,primary
+main,structured,13,50,primary
+main,structured,14,50,primary
+main,structured,15,50,timeout + [rollback A]
+main,structured,16,50,timeout + [release A]
+main,structured,17,50,timeout + [release A]
+main,structured,18,50,timeout
+main,structured,19,50,timeout
+main,structured,20,50,timeout
+main,structured,21,50,timeout
+main,structured,22,50,timeout
+main,structured,23,50,timeout
+main,structured,24,50,timeout
+A,virtual,1,50,release A
+A,virtual,2,50,release A
+A,virtual,3,50,release A
+A,virtual,4,25,release A + [release B]
+A,virtual,4,25,release B + [release A]
+A,virtual,5,50,value [1]
+A,virtual,6,50,value [1]
+A,virtual,7,50,value [1]
+A,virtual,8,50,value [1]
+A,virtual,9,50,primary + [release A]
+A,virtual,10,50,primary + [release A]
+A,virtual,11,50,primary + [release A]
+A,virtual,12,50,primary
+A,virtual,13,50,primary
+A,virtual,14,50,primary
+A,virtual,15,50,timeout + [rollback A]
+A,virtual,16,50,timeout + [release A]
+A,virtual,17,50,timeout + [release A]
+A,virtual,18,50,"timeout + [release A, release B]"
+A,virtual,19,50,timeout
+A,virtual,20,50,timeout
+A,virtual,21,50,timeout
+A,virtual,22,50,timeout
+A,virtual,23,50,timeout
+A,virtual,24,50,timeout
+A,structured,1,50,release A
+A,structured,2,50,release A
+A,structured,3,50,release A
+A,structured,4,20,release A + [release B]
+A,structured,4,30,release B + [release A]
+A,structured,5,50,value [1]
+A,structured,6,50,value [1]
+A,structured,7,50,value [1]
+A,structured,8,50,value [1]
+A,structured,9,50,primary + [release A]
+A,structured,10,50,primary + [release A]
+A,structured,11,50,primary + [release A]
+A,structured,12,50,primary
+A,structured,13,50,primary
+A,structured,14,50,primary
+A,structured,15,50,timeout + [rollback A]
+A,structured,16,50,timeout + [release A]
+A,structured,17,50,timeout + [release A]
+A,structured,18,50,"timeout + [release A, release B]"
+A,structured,19,50,timeout
+A,structured,20,50,timeout
+A,structured,21,50,timeout
+A,structured,22,50,timeout
+A,structured,23,50,timeout
+A,structured,24,50,timeout
+B,virtual,1,50,release A
+B,virtual,2,50,release A
+B,virtual,3,50,release A
+B,virtual,4,27,release A + [release B]
+B,virtual,4,23,release B + [release A]
+B,virtual,5,50,rollback A
+B,virtual,6,50,rollback A
+B,virtual,7,50,channel closed by interrupt
+B,virtual,8,50,channel closed by interrupt
+B,virtual,9,50,primary + [release A]
+B,virtual,10,50,primary + [release A]
+B,virtual,11,50,primary + [release A]
+B,virtual,12,50,primary + [rollback A]
+B,virtual,13,50,primary + [rollback A]
+B,virtual,14,50,primary
+B,virtual,15,50,timeout + [rollback A]
+B,virtual,16,50,timeout + [release A]
+B,virtual,17,50,timeout + [release A]
+B,virtual,18,50,"timeout + [release A, release B]"
+B,virtual,19,50,"timeout + [rollback A, rollback B]"
+B,virtual,20,50,"timeout + [rollback A, rollback B]"
+B,virtual,21,50,"timeout + [rollback A, rollback B]"
+B,virtual,22,50,timeout + [rollback A]
+B,virtual,23,50,timeout + [rollback A]
+B,virtual,24,50,timeout + [earlier task]
+B,structured,1,50,release A
+B,structured,2,50,release A
+B,structured,3,50,release A
+B,structured,4,31,release A + [release B]
+B,structured,4,19,release B + [release A]
+B,structured,5,50,rollback A
+B,structured,6,50,rollback A
+B,structured,7,50,channel closed by interrupt
+B,structured,8,50,channel closed by interrupt
+B,structured,9,50,primary + [release A]
+B,structured,10,50,primary + [release A]
+B,structured,11,50,primary + [release A]
+B,structured,12,50,primary + [rollback A]
+B,structured,13,50,primary + [rollback A]
+B,structured,14,50,primary
+B,structured,15,50,timeout + [rollback A]
+B,structured,16,50,timeout + [release A]
+B,structured,17,50,timeout + [release A]
+B,structured,18,50,"timeout + [release A, release B]"
+B,structured,19,50,"timeout + [rollback A, rollback B]"
+B,structured,20,50,"timeout + [rollback A, rollback B]"
+B,structured,21,50,"timeout + [rollback A, rollback B]"
+B,structured,22,50,timeout + [rollback A]
+B,structured,23,50,timeout + [rollback A]
+B,structured,24,50,timeout + [earlier task]
+C,virtual,1,50,release A
+C,virtual,2,50,release A
+C,virtual,3,50,release A
+C,virtual,4,27,release A + [release B]
+C,virtual,4,23,release B + [release A]
+C,virtual,5,50,value [1]
+C,virtual,6,50,value [1]
+C,virtual,7,50,value [1]
+C,virtual,8,50,value [1]
+C,virtual,9,50,primary + [release A]
+C,virtual,10,50,primary + [release A]
+C,virtual,11,50,primary + [release A]
+C,virtual,12,50,primary + [rollback A]
+C,virtual,13,50,primary + [rollback A]
+C,virtual,14,50,primary
+C,virtual,15,50,timeout + [rollback A]
+C,virtual,16,50,timeout + [release A]
+C,virtual,17,50,timeout + [release A]
+C,virtual,18,50,"timeout + [release A, release B]"
+C,virtual,19,50,"timeout + [rollback A, rollback B]"
+C,virtual,20,50,"timeout + [rollback A, rollback B]"
+C,virtual,21,50,"timeout + [rollback A, rollback B]"
+C,virtual,22,50,timeout + [rollback A]
+C,virtual,23,50,timeout + [rollback A]
+C,virtual,24,50,timeout + [earlier task]
+C,structured,1,50,release A
+C,structured,2,50,release A
+C,structured,3,50,release A
+C,structured,4,31,release A + [release B]
+C,structured,4,19,release B + [release A]
+C,structured,5,50,value [1]
+C,structured,6,50,value [1]
+C,structured,7,50,value [1]
+C,structured,8,50,value [1]
+C,structured,9,50,primary + [release A]
+C,structured,10,50,primary + [release A]
+C,structured,11,50,primary + [release A]
+C,structured,12,50,primary + [rollback A]
+C,structured,13,50,primary + [rollback A]
+C,structured,14,50,primary
+C,structured,15,50,timeout + [rollback A]
+C,structured,16,50,timeout + [release A]
+C,structured,17,50,timeout + [release A]
+C,structured,18,50,"timeout + [release A, release B]"
+C,structured,19,50,"timeout + [rollback A, rollback B]"
+C,structured,20,50,"timeout + [rollback A, rollback B]"
+C,structured,21,50,"timeout + [rollback A, rollback B]"
+C,structured,22,50,timeout + [rollback A]
+C,structured,23,50,timeout + [rollback A]
+C,structured,24,50,timeout + [earlier task]

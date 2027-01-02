@@ -96,7 +96,7 @@ final class CompletionOrderStream {
     private final Function<? super A, VTask<B>> f;
     private final AtomicBoolean closed = new AtomicBoolean();
     private final AtomicReference<@Nullable Throwable> failure = new AtomicReference<>();
-    private final AtomicReference<@Nullable Throwable> closeFailure = new AtomicReference<>();
+    private final CleanupStudy.Report report = new CleanupStudy.Report(this::stopped);
     private final Thread reader;
     private final ScopeEngine engine;
     // Held while interrupting the reader, so no interrupt reaches it once it closes the source
@@ -111,7 +111,7 @@ final class CompletionOrderStream {
       this.permits = new Semaphore(concurrency);
       this.f = f;
       this.position = source;
-      this.reader = Thread.ofVirtual().unstarted(this::read);
+      this.reader = Thread.ofVirtual().unstarted(() -> CleanupStudy.runReading(report, this::read));
     }
 
     void start() {
@@ -162,7 +162,9 @@ final class CompletionOrderStream {
           ended = readSource(scope);
         } catch (Throwable t) {
           // A pull that closing or an interrupted task interrupted is not a failure of its own
-          if (!closed.get()) {
+          if (stopped()) {
+            report.worker(t);
+          } else {
             if (Executing.isInterrupt(t)) {
               failure.compareAndSet(null, t);
             } else {
@@ -223,7 +225,7 @@ final class CompletionOrderStream {
             }
             scope.fork(
                 () -> {
-                  complete(task);
+                  CleanupStudy.runReading(report, () -> complete(task));
                   return null;
                 });
           }
@@ -261,6 +263,7 @@ final class CompletionOrderStream {
       } catch (Throwable t) {
         // A task the scope cancelled after a failure or a close is not a failure of its own
         if (stopped()) {
+          report.worker(t);
           return;
         }
         if (Executing.isInterrupt(t)) {
@@ -287,17 +290,19 @@ final class CompletionOrderStream {
             try {
               return unread == null ? Unit.INSTANCE : unread.close().execute();
             } catch (Throwable t) {
-              closeFailure.set(t);
+              report.release(t);
               throw t;
             }
           };
       Throwable stopping = failure.get();
       Throwable failed = stopping != null ? stopping : pullFailure;
       if (failed != null) {
+        report.suppressWorkers(failed);
         Closing.runAfterFailure(keepingFailure, failed);
+        report.suppressRelease(failed);
       } else if (!ended) {
         try {
-          Executing.executed(keepingFailure);
+          CleanupStudy.carrying(report.reason(), keepingFailure);
         } catch (Throwable _) {
           // Kept for the close to throw
         }
@@ -317,6 +322,7 @@ final class CompletionOrderStream {
      */
     VTask<Unit> close() {
       return () -> {
+        report.noteClose();
         closed.set(true);
         if (Thread.currentThread() == reader) {
           return closeFromTheFunction();
@@ -329,10 +335,7 @@ final class CompletionOrderStream {
         }
         signals.clear();
         signals.add(new Signal.End<>());
-        Throwable failed = closeFailure.getAndSet(null);
-        if (failed != null) {
-          throw failed;
-        }
+        report.finishClose();
         return Unit.INSTANCE;
       };
     }

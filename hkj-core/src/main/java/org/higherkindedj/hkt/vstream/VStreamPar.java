@@ -371,6 +371,15 @@ public final class VStreamPar {
       List<VStream<A>> streams,
       LinkedBlockingQueue<MergeSignal<A>> queue,
       AtomicBoolean cancelled) {
+    runMergeScope(engine, streams, queue, cancelled, new CleanupStudy.Report(cancelled::get));
+  }
+
+  private static <A> void runMergeScope(
+      ScopeEngine engine,
+      List<VStream<A>> streams,
+      LinkedBlockingQueue<MergeSignal<A>> queue,
+      AtomicBoolean cancelled,
+      CleanupStudy.Report report) {
     AtomicReferenceArray<@Nullable VStream<A>> positions =
         new AtomicReferenceArray<>(streams.size());
     // Every source is held from the start, so one the scope never forked is closed with the rest
@@ -389,7 +398,7 @@ public final class VStreamPar {
           @Override
           public boolean onComplete(ScopeEngine.Subtask<? extends Boolean> subtask) {
             if (subtask.status() == ScopeEngine.Status.FAILED) {
-              failMerge(subtask.exception(), queue, cancelled);
+              failMerge(subtask.exception(), queue, cancelled, report);
               return true;
             }
             if (subtask.get()) {
@@ -408,19 +417,22 @@ public final class VStreamPar {
       try {
         for (int i = 0; i < streams.size(); i++) {
           int index = i;
-          scope.fork(() -> consumeSource(index, positions, queue, cancelled));
+          scope.fork(
+              () ->
+                  CleanupStudy.reading(
+                      report, () -> consumeSource(index, positions, queue, cancelled, report)));
         }
         scope.join();
       } catch (InterruptedException e) {
         Thread.currentThread().interrupt();
       } catch (Throwable t) {
         // Reported before the scope closes, which interrupts the sources already reading
-        failMerge(t, queue, cancelled);
+        failMerge(t, queue, cancelled, report);
       }
     } catch (Throwable t) {
-      failMerge(t, queue, cancelled);
+      failMerge(t, queue, cancelled, report);
     } finally {
-      closeUnfinished(positions);
+      closeUnfinished(positions, report);
     }
   }
 
@@ -440,7 +452,8 @@ public final class VStreamPar {
       int index,
       AtomicReferenceArray<@Nullable VStream<A>> positions,
       LinkedBlockingQueue<MergeSignal<A>> queue,
-      AtomicBoolean cancelled) {
+      AtomicBoolean cancelled,
+      CleanupStudy.Report report) {
     try {
       while (!cancelled.get()) {
         VStream<A> current = Objects.requireNonNull(positions.get(index));
@@ -469,11 +482,7 @@ public final class VStreamPar {
       if (t instanceof InterruptedException) {
         Thread.currentThread().interrupt();
       }
-      if (!cancelled.getAndSet(true)) {
-        // offer() is non-blocking on an unbounded LinkedBlockingQueue, so it always succeeds
-        // and cannot throw InterruptedException (unlike put()).
-        queue.offer(new MergeSignal.SourceError<>(t));
-      }
+      failMerge(t, queue, cancelled, report);
       return false;
     }
   }
@@ -483,9 +492,15 @@ public final class VStreamPar {
   // to open, fork or join, which the scope throws, since the joiner's result never fails. The merge
   // stops and fails with it, as with a source's, unless it has stopped.
   private static <A> void failMerge(
-      Throwable failure, LinkedBlockingQueue<MergeSignal<A>> queue, AtomicBoolean cancelled) {
+      Throwable failure,
+      LinkedBlockingQueue<MergeSignal<A>> queue,
+      AtomicBoolean cancelled,
+      CleanupStudy.Report report) {
     if (!cancelled.getAndSet(true)) {
+      report.stoppingFor(failure);
       queue.offer(new MergeSignal.SourceError<>(failure));
+    } else {
+      report.worker(failure);
     }
   }
 
@@ -495,7 +510,8 @@ public final class VStreamPar {
    * cut short when the merge is closed. A failure to close is dropped: the merge has already
    * stopped, or reported the failure that stopped it.
    */
-  private static <A> void closeUnfinished(AtomicReferenceArray<@Nullable VStream<A>> positions) {
+  private static <A> void closeUnfinished(
+      AtomicReferenceArray<@Nullable VStream<A>> positions, CleanupStudy.Report report) {
     List<VStream<?>> unfinished = new ArrayList<>(positions.length());
     for (int i = 0; i < positions.length(); i++) {
       VStream<A> position = positions.get(i);
@@ -508,7 +524,15 @@ public final class VStreamPar {
     }
     Thread closer =
         Thread.ofVirtual()
-            .start(() -> Closing.closeAll(unfinished.toArray(VStream<?>[]::new)).runSafe());
+            .start(
+                () -> {
+                  try {
+                    CleanupStudy.carrying(
+                        report.reason(), Closing.closeAll(unfinished.toArray(VStream<?>[]::new)));
+                  } catch (Throwable failure) {
+                    report.release(failure);
+                  }
+                });
     boolean interrupted = false;
     while (true) {
       try {
@@ -534,26 +558,32 @@ public final class VStreamPar {
     // Tells the sources to stop, which a source's failure sets too
     private final AtomicBoolean cancelled;
     private final Thread producer;
+    private final CleanupStudy.Report report;
     // Set only by close, so a source's failure is not taken for one
     private final AtomicBoolean closed = new AtomicBoolean();
 
     private MergeRun(
-        LinkedBlockingQueue<MergeSignal<A>> queue, AtomicBoolean cancelled, Thread producer) {
+        LinkedBlockingQueue<MergeSignal<A>> queue,
+        AtomicBoolean cancelled,
+        Thread producer,
+        CleanupStudy.Report report) {
       this.queue = queue;
       this.cancelled = cancelled;
       this.producer = producer;
+      this.report = report;
     }
 
     /** Starts a run over the sources, whose producer begins reading them at once. */
     static <A> MergeRun<A> start(List<VStream<A>> streams) {
       LinkedBlockingQueue<MergeSignal<A>> queue = new LinkedBlockingQueue<>();
       AtomicBoolean cancelled = new AtomicBoolean();
+      var report = new CleanupStudy.Report(cancelled::get);
       // Read on the caller's thread, so an engine that cannot load fails the pull that starts the
       // run, not a producer thread nobody is watching
       ScopeEngine engine = ScopeEngine.current();
       Thread producer =
-          Thread.ofVirtual().start(() -> runMergeScope(engine, streams, queue, cancelled));
-      return new MergeRun<>(queue, cancelled, producer);
+          Thread.ofVirtual().start(() -> runMergeScope(engine, streams, queue, cancelled, report));
+      return new MergeRun<>(queue, cancelled, producer, report);
     }
 
     /**
@@ -586,25 +616,26 @@ public final class VStreamPar {
      * one waiting for a signal, then gives {@code Done} once the sources are closed.
      */
     VTask<Unit> close() {
-      return VTask.delay(
-          () -> {
-            // A later close leaves the Closed an earlier one added, so a pull meanwhile ends
-            if (!closed.getAndSet(true)) {
-              queue.clear();
-            }
-            cancelled.set(true);
-            producer.interrupt();
-            try {
-              Cleanup.withInterruptCleared(producer::join);
-            } catch (InterruptedException e) {
-              Thread.currentThread().interrupt();
-            }
-            // Drop what the sources sent as they stopped, which nothing will read, and wake a
-            // pull that waits
-            queue.clear();
-            queue.add(new MergeSignal.Closed<>());
-            return Unit.INSTANCE;
-          });
+      return () -> {
+        report.noteClose();
+        // A later close leaves the Closed an earlier one added, so a pull meanwhile ends
+        if (!closed.getAndSet(true)) {
+          queue.clear();
+        }
+        cancelled.set(true);
+        producer.interrupt();
+        try {
+          Cleanup.withInterruptCleared(producer::join);
+        } catch (InterruptedException e) {
+          Thread.currentThread().interrupt();
+        }
+        // Drop what the sources sent as they stopped, which nothing will read, and wake a
+        // pull that waits
+        queue.clear();
+        queue.add(new MergeSignal.Closed<>());
+        report.finishClose();
+        return Unit.INSTANCE;
+      };
     }
   }
 
@@ -891,18 +922,32 @@ public final class VStreamPar {
           VTask<B> task = tasks.get(i);
           scope.fork(
               () -> {
-                Try<B> outcome = Executing.attempted(task);
-                finished.set(index, outcome);
-                return outcome;
+                try {
+                  Try<B> outcome = Executing.attempted(task);
+                  finished.set(index, outcome);
+                  return outcome;
+                } catch (Exception interrupted) {
+                  if (CleanupStudy.RECORD_WORKERS) {
+                    finished.set(index, Try.failure(interrupted));
+                  }
+                  throw interrupted;
+                }
               });
         }
         scope.join();
       } catch (Throwable failure) {
         // An interrupt fails a subtask or the join, and so does a registered thread-local that
         // cannot be set or put back, since each subtask records its task's own failure
+        List<Try<B>> outcomes = finishedOf(finished);
+        if (CleanupStudy.RECORD_WORKERS) {
+          for (Try<B> outcome : outcomes) {
+            if (outcome instanceof Try.Failure<B>(Throwable worker)) {
+              CleanupStudy.suppressWorker(failure, worker);
+            }
+          }
+        }
         Closing.runAfterFailure(
-            Closing.closeAll(heldBy(finishedOf(finished), held).toArray(VStream<?>[]::new)),
-            failure);
+            Closing.closeAll(heldBy(outcomes, held).toArray(VStream<?>[]::new)), failure);
         throw failure;
       }
       return finishedOf(finished);

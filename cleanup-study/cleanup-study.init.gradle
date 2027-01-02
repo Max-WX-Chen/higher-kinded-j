@@ -1,0 +1,16 @@
+import org.gradle.api.tasks.testing.Test
+
+gradle.projectsEvaluated {
+    def core = gradle.rootProject.project(':hkj-core')
+    def studyProbe = core.findProperty('cleanupStudyProbe')
+    if (studyProbe != null) {
+        core.sourceSets.test.java.srcDir(studyProbe)
+    }
+    core.tasks.named('test', Test) {
+        systemProperty('hkj.study.cleanup.mode', core.findProperty('cleanupStudyMode') ?: 'main')
+        if (studyProbe != null) {
+            systemProperty('hkj.study.cleanup.trials', core.findProperty('cleanupStudyTrials') ?: '50')
+            testLogging.showStandardStreams = true
+        }
+    }
+}

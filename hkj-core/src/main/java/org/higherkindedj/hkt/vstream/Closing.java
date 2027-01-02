@@ -57,7 +57,7 @@ final class Closing {
    * status.
    */
   static void runAfterFailure(VTask<?> cleanup, Throwable failure) {
-    Cleanup.afterFailure(failure, () -> Executing.executed(cleanup));
+    CleanupStudy.afterFailure(failure, cleanup);
   }
 
   /**
